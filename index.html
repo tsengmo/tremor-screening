@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#06121f">
+<meta name="description" content="TremorSense 手部震顫篩檢整合版：配對碼 MQTT 裝置或手機加速度計，量測震顫頻率與振幅。篩檢工具，非醫療診斷。">
+<title>TremorSense｜手部震顫篩檢</title>
+<style>
+:root{
+  --bg:#050e1a;--bg2:#0a1a2e;--card:rgba(16,34,56,.82);--card2:rgba(22,45,72,.9);
+  --line:rgba(94,180,255,.18);--line2:rgba(94,180,255,.38);
+  --ink:#e8f2fd;--mut:#93a9c4;--blue:#2f9bff;--cyan:#22d3ee;--teal:#2dd4bf;
+  --green:#34d399;--amber:#fbbf24;--red:#fb7185;--orange:#fb923c;--radius:18px;
+  --glow:0 0 0 1px rgba(47,155,255,.12),0 18px 44px -18px rgba(0,0,0,.85),0 0 32px -12px rgba(34,211,238,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);line-height:1.55;min-height:100vh;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  background:
+    radial-gradient(900px 520px at 85% -10%,rgba(34,211,238,.20),transparent 60%),
+    radial-gradient(820px 560px at -10% 18%,rgba(47,155,255,.18),transparent 60%),
+    radial-gradient(700px 500px at 50% 115%,rgba(45,212,191,.10),transparent 60%),
+    linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+  background-attachment:fixed}
+::selection{background:rgba(34,211,238,.35)}
+.wrap{max-width:980px;margin:0 auto;padding:22px 16px calc(52px + env(safe-area-inset-bottom))}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.wrap>*{animation:fadeUp .65s cubic-bezier(.22,.8,.32,1) both}
+.wrap>*:nth-child(2){animation-delay:.06s}.wrap>*:nth-child(3){animation-delay:.12s}
+.wrap>*:nth-child(4){animation-delay:.18s}.wrap>*:nth-child(5){animation-delay:.24s}
+.wrap>*:nth-child(6){animation-delay:.30s}.wrap>*:nth-child(7){animation-delay:.36s}
+.wrap>*:nth-child(8){animation-delay:.42s}.wrap>*:nth-child(9){animation-delay:.48s}
+.wrap>*:nth-child(n+10){animation-delay:.54s}
+header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 2px 18px}
+.logo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#7dd3fc;flex:none;position:relative;
+  background:radial-gradient(circle at 32% 28%,rgba(125,211,252,.35),rgba(11,45,84,.9) 68%);
+  border:1px solid var(--line2);box-shadow:0 0 24px -4px rgba(34,211,238,.65),inset 0 0 18px rgba(34,211,238,.25)}
+.logo::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(34,211,238,.35);animation:ringPulse 2.6s ease-out infinite}
+@keyframes ringPulse{0%{transform:scale(.86);opacity:.9}70%{transform:scale(1.12);opacity:0}100%{opacity:0}}
+.logo svg{width:34px;height:34px;filter:drop-shadow(0 0 6px rgba(34,211,238,.9))}
+h1{font-size:1.55rem;margin:0;letter-spacing:.01em}
+h1 span{background:linear-gradient(92deg,#7dd3fc,var(--cyan) 55%,var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:1.12rem;margin:0 0 10px;display:flex;align-items:center;gap:9px}
+h2::before{content:"";width:4px;height:1.05em;border-radius:4px;background:linear-gradient(180deg,var(--cyan),var(--blue));box-shadow:0 0 10px rgba(34,211,238,.8);flex:none}
+h3{margin:0 0 8px;font-size:1rem;color:#cfe7ff}
+.sub{color:var(--mut);font-size:.94rem;margin:2px 0 0}
+.badge{background:linear-gradient(92deg,#0e5fb8,#0891b2);color:#fff;border:1px solid rgba(125,211,252,.5);
+  border-radius:999px;padding:3px 12px;font-size:.78rem;font-weight:800;letter-spacing:.06em;box-shadow:0 0 16px -4px rgba(34,211,238,.8)}
+.lang{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:50;display:flex;
+  background:rgba(10,26,46,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line2);border-radius:999px;overflow:hidden;box-shadow:0 10px 28px -10px rgba(0,0,0,.8)}
+.lang button{border:0;background:transparent;padding:9px 17px;min-height:44px;font:inherit;font-weight:800;cursor:pointer;color:var(--mut);transition:.2s}
+.lang button.on{background:linear-gradient(92deg,#0e6fd8,#0891b2);color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.card{position:relative;background:linear-gradient(165deg,var(--card2),var(--card) 55%);border:1px solid var(--line);
+  border-radius:var(--radius);padding:20px;margin:16px 0;box-shadow:var(--glow);overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(125,211,252,.55),transparent)}
+.warn{background:linear-gradient(120deg,rgba(251,191,36,.14),rgba(251,146,60,.08));border:1px solid rgba(251,191,36,.42);
+  border-radius:14px;padding:13px 15px;font-size:.94rem;color:#fde9c0}
+.warn strong{color:var(--amber)}
+.demo-banner{display:none;background:linear-gradient(92deg,#9a3412,#c2410c);color:#fff;border:1px solid rgba(253,186,116,.6);
+  border-radius:14px;padding:12px 15px;font-weight:800;margin:16px 0;text-align:center;box-shadow:0 0 26px -8px rgba(251,146,60,.9)}
+.demo-banner.show{display:block;animation:demoPulse 1.8s ease-in-out infinite}
+@keyframes demoPulse{0%,100%{box-shadow:0 0 14px -6px rgba(251,146,60,.7)}50%{box-shadow:0 0 34px -6px rgba(251,146,60,1)}}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+label.f{display:block;font-size:.9rem;font-weight:700;margin-bottom:7px;color:#cfe7ff}
+input[type=text]{width:100%;min-height:52px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;font:inherit;
+  font-size:1.08rem;letter-spacing:.1em;text-transform:uppercase;background:rgba(4,15,28,.72);color:var(--ink);transition:.2s}
+input[type=text]::placeholder{color:#5f7896;letter-spacing:.02em}
+input[type=text]:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.22),0 0 20px -6px rgba(34,211,238,.8)}
+.btn{border:1px solid var(--line2);background:rgba(18,42,70,.75);color:#9fd8ff;border-radius:13px;padding:12px 20px;min-height:50px;
+  font:inherit;font-weight:800;cursor:pointer;transition:transform .16s,box-shadow .2s,background .2s,border-color .2s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn:hover:not(:disabled){transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 10px 24px -12px rgba(34,211,238,.75)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:focus-visible,.mode:focus-visible,.lang button:focus-visible{outline:3px solid rgba(34,211,238,.65);outline-offset:2px}
+.btn.primary{background:linear-gradient(92deg,#0e6fd8,#0891b2);color:#fff;border-color:rgba(125,211,252,.65);
+  box-shadow:0 12px 28px -12px rgba(14,111,216,.95),0 0 20px -8px rgba(34,211,238,.9)}
+.btn.primary:hover:not(:disabled){box-shadow:0 16px 34px -12px rgba(14,111,216,1),0 0 30px -6px rgba(34,211,238,1)}
+.btn:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+.btn.demo{border-color:rgba(251,146,60,.65);color:#fdba74;background:rgba(124,45,18,.28)}
+.btn.demo.on{background:linear-gradient(92deg,#9a3412,#ea580c);color:#fff;border-color:#fdba74}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.status{display:inline-flex;align-items:center;gap:9px;font-size:.93rem;color:var(--mut)}
+.dot{width:11px;height:11px;border-radius:50%;background:#64748b;flex:none;transition:.25s}
+.dot.ok{background:var(--green);box-shadow:0 0 12px rgba(52,211,153,.95)}
+.dot.wait{background:var(--amber);box-shadow:0 0 12px rgba(251,191,36,.8);animation:dotBlink 1.2s ease-in-out infinite}
+.dot.err{background:var(--red);box-shadow:0 0 12px rgba(251,113,133,.9)}
+.dot.demo{background:var(--orange);box-shadow:0 0 12px rgba(251,146,60,.95);animation:dotBlink 1.2s ease-in-out infinite}
+@keyframes dotBlink{50%{opacity:.35}}
+.mono{font-family:ui-monospace,"JetBrains Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+.readout{text-align:center;padding:16px 10px;border:1px solid var(--line);border-radius:15px;
+  background:radial-gradient(220px 110px at 50% -20%,rgba(34,211,238,.16),transparent 70%),rgba(4,15,28,.55);
+  box-shadow:inset 0 1px 0 rgba(125,211,252,.14)}
+.readout .lab{color:var(--mut);font-size:.88rem;letter-spacing:.04em}
+.readout .val{font-size:2.15rem;font-weight:800;line-height:1.25;color:#7dd3fc;text-shadow:0 0 22px rgba(34,211,238,.45)}
+.readout .unit{font-size:.95rem;color:var(--mut);font-weight:600;text-shadow:none}
+.mode{border:1.5px solid var(--line);background:rgba(4,15,28,.5);color:var(--ink);border-radius:15px;padding:16px;min-height:104px;
+  text-align:left;font:inherit;cursor:pointer;width:100%;transition:transform .16s,border-color .2s,box-shadow .2s,background .2s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mode:hover{transform:translateY(-2px);border-color:var(--line2)}
+.mode:active{transform:scale(.985)}
+.mode.sel{border-color:var(--cyan);background:linear-gradient(160deg,rgba(8,145,178,.28),rgba(14,111,216,.14));
+  box-shadow:0 0 0 1px rgba(34,211,238,.35),0 14px 30px -16px rgba(34,211,238,.8)}
+.mode .n{font-weight:800;font-size:1.08rem}.mode.sel .n{color:#7dd3fc}
+.mode .d{color:var(--mut);font-size:.9rem}.mode .t{color:var(--teal);font-size:.86rem;font-weight:700;margin-top:7px}
+canvas{width:100%;height:190px;display:block;background:linear-gradient(180deg,rgba(4,15,28,.78),rgba(6,22,40,.62));
+  border:1px solid var(--line);border-radius:15px;box-shadow:inset 0 0 34px rgba(0,0,0,.45)}
+canvas.spec{height:175px}
+.chart-title{margin:18px 0 8px;font-size:.98rem}
+.capture-row{gap:18px}
+.ring-wrap{position:relative;width:104px;height:104px;flex:none;display:grid;place-items:center}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8;stroke-linecap:round}
+.ring-bg{stroke:rgba(94,180,255,.16)}
+.ring-fg{stroke:url(#ringGrad);stroke-dasharray:263.9;stroke-dashoffset:0;filter:drop-shadow(0 0 7px rgba(34,211,238,.85));transition:stroke-dashoffset .12s linear}
+.bigcount{font-size:2.5rem;font-weight:800;color:#7dd3fc;text-align:center;line-height:1;text-shadow:0 0 22px rgba(34,211,238,.55)}
+#captureCard.capturing{border-color:rgba(251,113,133,.65);animation:capPulse 1.15s ease-in-out infinite}
+@keyframes capPulse{0%,100%{box-shadow:0 0 0 1px rgba(251,113,133,.15),0 0 22px -8px rgba(251,113,133,.55)}
+  50%{box-shadow:0 0 0 2px rgba(251,113,133,.4),0 0 44px -6px rgba(251,113,133,.95)}}
+#captureCard.capturing .bigcount{color:#fda4af;text-shadow:0 0 24px rgba(251,113,133,.8)}
+progress{flex:1;min-width:140px;height:14px;appearance:none;-webkit-appearance:none;border:0;border-radius:999px;overflow:hidden;background:rgba(94,180,255,.14)}
+progress::-webkit-progress-bar{background:rgba(94,180,255,.14);border-radius:999px}
+progress::-webkit-progress-value{background:linear-gradient(90deg,var(--blue),var(--cyan),var(--teal));border-radius:999px;box-shadow:0 0 14px rgba(34,211,238,.8)}
+progress::-moz-progress-bar{background:linear-gradient(90deg,var(--blue),var(--cyan),var(--teal));border-radius:999px}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th{color:#7dd3fc;text-align:left}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px}
+tbody tr{transition:background .15s}tbody tr:hover{background:rgba(34,211,238,.06)}
+.risk{font-size:1.55rem;font-weight:800;line-height:1.35}
+.risk-low{color:var(--green);text-shadow:0 0 18px rgba(52,211,153,.5)}
+.risk-moderate{color:var(--amber);text-shadow:0 0 18px rgba(251,191,36,.5)}
+.risk-high{color:var(--red);text-shadow:0 0 18px rgba(251,113,133,.55)}
+.mut{color:var(--mut);font-size:.9rem}.small{font-size:.87rem}
+.hist{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:12px 2px;flex-wrap:wrap;align-items:center}
+footer{color:var(--mut);font-size:.88rem;text-align:center;margin-top:28px}
+@media(max-width:640px){
+  .wrap{padding:64px 12px calc(44px + env(safe-area-inset-bottom))}
+  h1{font-size:1.32rem}.sub{font-size:.9rem}.logo{width:46px;height:46px}
+  .card{padding:17px 15px;border-radius:16px}
+  .g2,.g3{grid-template-columns:1fr}
+  .readout .val{font-size:2rem}
+  .btn{flex:1 1 100%;min-height:54px;font-size:1.02rem}
+  .row .status{flex:1 1 100%}
+  input[type=text]{font-size:16px;min-height:54px}
+  .mode{min-height:0;padding:17px}
+  canvas{height:165px}canvas.spec{height:155px}
+  .capture-row{flex-direction:column;align-items:stretch;text-align:center}
+  .ring-wrap{margin:2px auto}
+  progress{width:100%;flex:none}
+  table{font-size:.88rem}th,td{padding:9px 6px}
+  .lang button{min-height:46px;padding:10px 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="lang" role="group" aria-label="Language">
+  <button id="langZh" type="button">中</button><button id="langEn" type="button">EN</button>
+</div>
+<div class="wrap">
+<header class="top">
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M3 17h5l2-6 3 11 3-15 2 10h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div>
+    <h1>TremorSense <span data-i18n="title"></span></h1>
+    <p class="sub" data-i18n="subtitle"></p>
+  </div>
+  <span class="badge">IPITEx 2027</span>
+</header>
+
+<div class="warn" data-i18n-html="disclaimer"></div>
+<div class="demo-banner" id="demoBanner" data-i18n="demoBanner"></div>
+
+<!-- 1. 資料來源 -->
+<section class="card">
+  <h2 data-i18n="s1"></h2>
+  <p class="mut" data-i18n="s1desc"></p>
+  <div class="grid g2">
+    <div>
+      <h3 data-i18n="mqttTitle"></h3>
+      <label class="f" for="pairCode" data-i18n="pairLabel"></label>
+      <input type="text" id="pairCode" maxlength="32" autocomplete="off" data-i18n-ph="pairPh">
+      <p class="mut small"><span data-i18n="topicLabel"></span> <span class="mono" id="topicPreview">tremor/—</span><br>
+      <span data-i18n="brokerLabel"></span> <span class="mono">wss://broker.emqx.io:8084/mqtt</span></p>
+      <div class="row">
+        <button class="btn primary" id="btnMqtt" type="button" data-i18n="mqttConnect"></button>
+        <span class="status"><span class="dot" id="mqttDot"></span><span id="mqttStatus"></span></span>
+      </div>
+    </div>
+    <div>
+      <h3 data-i18n="phoneTitle"></h3>
+      <p class="mut small" data-i18n="phoneDesc"></p>
+      <div class="row">
+        <button class="btn primary" id="btnPhone" type="button" data-i18n="phoneStart"></button>
+        <span class="status"><span class="dot" id="phoneDot"></span><span id="phoneStatus"></span></span>
+      </div>
+      <p class="mut small mono" id="phoneMeta"></p>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn demo" id="btnDemo" type="button" data-i18n="demoBtn"></button>
+    <span class="mut small" data-i18n="demoHint"></span>
+  </div>
+</section>
+
+<!-- 即時讀數 -->
+<section class="card">
+  <h2 data-i18n="liveTitle"></h2>
+  <p class="status"><span class="dot wait" id="liveDot"></span><span id="liveStatus"></span></p>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="readout"><div class="lab" data-i18n="freqLab"></div><div class="val mono"><span id="liveFreq">—</span> <span class="unit">Hz</span></div></div>
+    <div class="readout"><div class="lab" data-i18n="ampLab"></div><div class="val mono"><span id="liveAmp">—</span> <span class="unit">g</span></div></div>
+    <div class="readout"><div class="lab" data-i18n="srcLab"></div><div class="val" id="liveSrc" style="font-size:1.25rem;padding-top:10px">—</div></div>
+  </div>
+  <canvas id="liveChart" width="920" height="300" style="margin-top:14px" aria-label="live chart"></canvas>
+  <p class="mut small" data-i18n="chartHint"></p>
+  <h3 class="chart-title" data-i18n="specTitle"></h3>
+  <canvas id="specChart" class="spec" width="920" height="280" aria-label="spectrum chart"></canvas>
+  <p class="mut small" data-i18n="specHint"></p>
+</section>
+
+<!-- 2. 姿勢 -->
+<section class="card">
+  <h2 data-i18n="s2"></h2>
+  <div class="grid g3" id="modeGrid"></div>
+  <p id="modeInstr" style="margin-top:12px"></p>
+</section>
+
+<!-- 3. 擷取 -->
+<section class="card" id="captureCard">
+  <h2 data-i18n="s3"></h2>
+  <p class="mut" data-i18n="s3desc"></p>
+  <div class="row capture-row">
+    <div class="ring-wrap" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 96 96"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2f9bff"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#2dd4bf"/>
+      </linearGradient></defs>
+      <circle class="ring-bg" cx="48" cy="48" r="42"></circle>
+      <circle class="ring-fg" id="ringFg" cx="48" cy="48" r="42"></circle></svg>
+      <div class="bigcount mono" id="countdown">15</div>
+    </div>
+    <progress id="capProg" max="15" value="0"></progress>
+    <button class="btn primary" id="btnCapture" type="button" disabled data-i18n="captureBtn"></button>
+  </div>
+  <p class="mut small" id="captureHint"></p>
+</section>
+
+<!-- 結果 -->
+<section class="card" id="resultCard" hidden>
+  <h2 data-i18n="resultTitle"></h2>
+  <div class="grid g3">
+    <div class="readout"><div class="lab" data-i18n="riskLab"></div><div class="risk" id="resRisk">—</div></div>
+    <div class="readout"><div class="lab" data-i18n="severityLab"></div><div class="val mono" id="resSeverity">—</div></div>
+    <div class="readout"><div class="lab" data-i18n="confidenceLab"></div><div class="val mono" id="resConfidence">—</div></div>
+    <div class="readout"><div class="lab" data-i18n="freqLab"></div><div class="val mono"><span id="resFreq">—</span> <span class="unit">Hz</span></div></div>
+    <div class="readout"><div class="lab" data-i18n="ampLab"></div><div class="val mono"><span id="resAmp">—</span> <span class="unit">g</span></div></div>
+    <div class="readout"><div class="lab" data-i18n="qualityLab"></div><div class="val" id="resQuality" style="font-size:1.15rem;padding-top:12px">—</div></div>
+  </div>
+  <canvas id="resultChart" width="920" height="260" style="margin-top:14px" aria-label="result chart"></canvas>
+  <h3 style="margin-top:16px" data-i18n="assessTitle"></h3>
+  <p id="assessText"></p>
+  <div class="warn" data-i18n-html="disclaimer2"></div>
+  <div class="row">
+    <button class="btn" id="btnSave" type="button" data-i18n="saveBtn"></button>
+    <span class="mut small" id="saveHint"></span>
+  </div>
+</section>
+
+<!-- 參考表 -->
+<section class="card">
+  <h2 data-i18n="refTitle"></h2>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th data-i18n="refType"></th><th data-i18n="refTiming"></th><th data-i18n="refFreq"></th><th data-i18n="refAmp"></th></tr></thead>
+    <tbody id="refBody"></tbody>
+  </table></div>
+  <p class="mut small" data-i18n="refNote"></p>
+</section>
+
+<!-- 歷史 -->
+<section class="card">
+  <h2 data-i18n="histTitle"></h2>
+  <div id="histList"></div>
+  <div class="row"><button class="btn" id="btnClearHist" type="button" data-i18n="histClear"></button></div>
+</section>
+
+<footer>
+  <p data-i18n="credit"></p>
+  <p data-i18n="verifyNote"></p>
+</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+'use strict';
+/* TremorSense 整合版（概念：三姿勢、15 秒擷取、
+   振幅門檻 0.03g/0.10g、規則式 severity/confidence/risk）。
+   整合新增：繁中/EN、配對碼 MQTT topic、手機 DeviceMotion 本機頻譜分析。
+   篩檢/教學用途，非醫療診斷，門檻未經臨床驗證。 */
+var CAPTURE_S = 15;
+var AMP_QUIET_G = 0.03, AMP_ALERT_G = 0.10;
+var BROKER = 'wss://broker.emqx.io:8084/mqtt';
+var G = 9.80665;
+
+var I18N = {
+  zh: {
+    title:'手部震顫篩檢', subtitle:'加速度計震顫頻率／振幅量測（裝置 MQTT 或手機感測器）',
+    disclaimer:'<strong>僅供篩檢與教學示範，非醫療診斷。</strong>結果為規則式啟發法估計，門檻未經臨床驗證；如有疑慮請諮詢神經科醫師。',
+    disclaimer2:'<strong>再次提醒：</strong>本結果不是醫療診斷，不能取代醫師臨床評估。',
+    demoBanner:'⚠ 示範數據模式：目前顯示的是模擬數據，不是真實量測',
+    s1:'1. 資料來源（真實模式為預設）', s1desc:'預設等待真實裝置或手機感測器，不會顯示假數據。兩種真實來源擇一即可；示範數據須另外明確開啟。',
+    mqttTitle:'A. 外接裝置（配對碼 MQTT）', pairLabel:'配對碼（裝置端設定的同一組）', pairPh:'例如 A3F9K2',
+    topicLabel:'訂閱 topic：', brokerLabel:'Broker：', mqttConnect:'連線並訂閱', mqttDisconnect:'中斷連線',
+    mqttIdle:'尚未連線', mqttConnecting:'連線中…', mqttWaiting:'已訂閱，等待裝置數據…', mqttLive:'裝置數據接收中',
+    mqttErr:'連線錯誤', mqttLibFail:'MQTT 程式庫載入失敗（需網路）', pairBad:'配對碼需 4–32 字元英數字、- 或 _',
+    phoneTitle:'B. 手機加速度計（本機分析）',
+    phoneDesc:'用這支手機的 DeviceMotion 加速度計即時分析震顫頻率／振幅，數據只在本頁運算、不上傳。需 HTTPS；iOS 會跳出感測器授權。握持手機比照下方姿勢說明。',
+    phoneStart:'啟用手機感測器', phoneStop:'停止手機感測器', phoneIdle:'尚未啟用',
+    phoneWaiting:'感測器已啟用，累積分析視窗中…', phoneLive:'手機感測器分析中',
+    phoneDenied:'感測器授權被拒絕', phoneUnsupported:'此瀏覽器/裝置不支援 DeviceMotion',
+    demoBtn:'示範數據（模擬，非真實量測）', demoBtnOn:'關閉示範數據',
+    demoHint:'只在沒有裝置時展示流程用，畫面會全程標示模擬。',
+    liveTitle:'即時讀數', waiting:'等待裝置／感測器數據…（真實模式，不顯示假數據）',
+    freqLab:'震顫主頻率', ampLab:'震顫振幅（峰對峰）', srcLab:'目前來源',
+    srcMqtt:'MQTT 裝置', srcPhone:'手機感測器', srcDemo:'示範（模擬）', srcNone:'—',
+    chartHint:'藍線＝頻率 Hz（0–15，平滑曲線，圓點＝峰值），青線＝振幅 g（0–0.5，超出截斷顯示）；色帶＝目前姿勢的常見頻段。',
+    specTitle:'頻譜（0.5–15 Hz）', specHint:'平滑頻譜曲線，峰值標記主頻率，色帶＝目前姿勢常見頻段。手機／原始三軸裝置才有真實頻譜；僅回報頻率的裝置只顯示峰值標記線。',
+    specWaiting:'等待頻譜數據…',
+    s2:'2. 選擇測試姿勢',
+    s3:'3. 記錄 15 秒', s3desc:'確認即時讀數有在跳動、姿勢就位後開始。記錄期間請維持姿勢。',
+    captureBtn:'開始記錄', capturing:'記錄中…維持姿勢', captureNeed:'需先有真實數據（MQTT 裝置或手機感測器），或明確開啟示範數據，才能開始記錄。',
+    captureReady:'數據來源就緒，可以開始。', analyzing:'分析中…',
+    resultTitle:'量測結果', riskLab:'風險等級（啟發法）', severityLab:'嚴重度 /100', confidenceLab:'信心度',
+    qualityLab:'訊號品質', assessTitle:'型態評估（規則式）', saveBtn:'儲存這次紀錄', saved:'已儲存 ✓',
+    riskLow:'低', riskModerate:'中', riskHigh:'高',
+    qGood:'良好', qFair:'普通', qPoor:'不佳（樣本不足/不穩）', qNone:'無數據',
+    noData:'記錄期間沒有收到任何數據。請確認裝置連線或感測器狀態後再試一次。',
+    refTitle:'參考：各類震顫特徵', refType:'類型', refTiming:'出現時機', refFreq:'頻率 (Hz)', refAmp:'振幅',
+    refNote:'參考範圍為文獻常見描述，僅供對照理解，不是診斷標準。',
+    histTitle:'過去紀錄（存於本機瀏覽器）', histClear:'清除全部紀錄', histEmpty:'尚無儲存的紀錄。',
+    credit:'本頁為整合版。',
+    verifyNote:'驗證狀態：程式語法已檢查；MQTT 裝置與手機感測器尚未實機驗證。',
+    modeRest:'靜止', modeRestD:'手完全放鬆、有支撐，不主動抓握。', modeRestT:'巴金森氏靜止型震顫常見 3–6 Hz',
+    modeRestI:'舒適坐好，前臂放在大腿或桌上，裝置/手機鬆鬆放在攤開的手掌上，不要用力抓握（抓握會啟動前臂肌肉、掩蓋真正的靜止型震顫）。全程放鬆。',
+    modePost:'姿勢', modePostD:'手臂平舉伸直、手部無支撐對抗重力。', modePostT:'原發性／生理性震顫常見 4–12 Hz',
+    modePostI:'坐或站直，手臂向前平舉與地面平行、手部無支撐。自然握持裝置/手機，盡量保持手臂穩定，全程維持。',
+    modeAct:'動作', modeActD:'手朝目標移動或執行任務時。', modeActT:'意向性／小腦型震顫常見 <4 Hz',
+    modeActI:'握持裝置/手機，緩慢地把手移向固定目標（例如摸鼻子再伸回去），平順重複動作，全程維持。',
+    assessHigh:'在「{mode}」姿勢下量到的主頻率（{f} Hz）與振幅（{a} g 峰對峰），其特徵與{label}的常見範圍重疊。建議由神經科醫師進一步臨床評估——單憑本結果不足以診斷。',
+    assessMod:'量到的震顫（{f} Hz、{a} g 峰對峰）與{label}的常見特徵部分重疊，但訊號不夠明確。可重測，或換其他姿勢量測以取得更完整的圖像。',
+    assessLow:'量到的震顫（{f} Hz、{a} g 峰對峰）振幅低、落在這個姿勢的常見範圍，較符合正常生理性震顫。本次未偵測到明顯的病理性型態。',
+    assessLowConf:' 注意：本次信心度有限（{c}%），頻率/振幅不穩或樣本偏少，建議在更穩定的條件下重測。',
+    labelRest:'巴金森氏靜止型震顫', labelPost:'原發性震顫', labelAct:'小腦／意向性震顫',
+    demoTag:'（示範模擬）'
+  },
+  en: {
+    title:'Hand Tremor Screening', subtitle:'Accelerometer tremor frequency / amplitude (MQTT device or phone sensor)',
+    disclaimer:'<strong>Screening &amp; educational use only — not a medical diagnosis.</strong> Results are rule-based heuristics; thresholds are not clinically validated. Consult a neurologist if concerned.',
+    disclaimer2:'<strong>Reminder:</strong> this result is not a medical diagnosis and does not replace clinical evaluation.',
+    demoBanner:'⚠ DEMO DATA: simulated values are shown, not a real measurement',
+    s1:'1. Data source (real mode by default)', s1desc:'Waits for a real device or phone sensor; no fake data is shown. Pick either real source; demo data must be switched on explicitly.',
+    mqttTitle:'A. External device (pairing-code MQTT)', pairLabel:'Pairing code (same code set on the device)', pairPh:'e.g. A3F9K2',
+    topicLabel:'Subscribed topic:', brokerLabel:'Broker:', mqttConnect:'Connect & subscribe', mqttDisconnect:'Disconnect',
+    mqttIdle:'Not connected', mqttConnecting:'Connecting…', mqttWaiting:'Subscribed, waiting for device data…', mqttLive:'Receiving device data',
+    mqttErr:'Connection error', mqttLibFail:'MQTT library failed to load (network required)', pairBad:'Pairing code must be 4–32 chars: letters, digits, - or _',
+    phoneTitle:'B. Phone accelerometer (on-device analysis)',
+    phoneDesc:'Analyzes tremor frequency/amplitude live from this phone\u2019s DeviceMotion accelerometer. Data stays in this page. Requires HTTPS; iOS will ask for sensor permission. Hold the phone as described below.',
+    phoneStart:'Enable phone sensor', phoneStop:'Stop phone sensor', phoneIdle:'Not enabled',
+    phoneWaiting:'Sensor on, filling analysis window…', phoneLive:'Analyzing phone sensor',
+    phoneDenied:'Sensor permission denied', phoneUnsupported:'DeviceMotion not supported on this browser/device',
+    demoBtn:'Demo data (simulated, not a real measurement)', demoBtnOn:'Turn off demo data',
+    demoHint:'Only to show the flow without hardware; the screen stays labeled as simulated.',
+    liveTitle:'Live readout', waiting:'Waiting for device / sensor data… (real mode, no fake data)',
+    freqLab:'Dominant tremor frequency', ampLab:'Tremor amplitude (peak-to-peak)', srcLab:'Current source',
+    srcMqtt:'MQTT device', srcPhone:'Phone sensor', srcDemo:'Demo (simulated)', srcNone:'—',
+    chartHint:'Blue = frequency Hz (0–15, smoothed, dot = peak), cyan = amplitude g (0–0.5, clipped); shaded band = typical range for the selected position.',
+    specTitle:'Spectrum (0.5–15 Hz)', specHint:'Smoothed spectrum with peak marker; shaded band = typical range for the selected position. A real spectrum needs the phone sensor or a raw 3-axis device; frequency-only devices show just the peak marker line.',
+    specWaiting:'Waiting for spectrum data…',
+    s2:'2. Choose test position',
+    s3:'3. Record 15 seconds', s3desc:'Start once the live readout is updating and your posture is set. Hold the posture throughout.',
+    captureBtn:'Start recording', capturing:'Recording… hold the posture', captureNeed:'A real data source (MQTT device or phone sensor) — or explicitly enabled demo data — is required before recording.',
+    captureReady:'Data source ready.', analyzing:'Analyzing…',
+    resultTitle:'Result', riskLab:'Risk level (heuristic)', severityLab:'Severity /100', confidenceLab:'Confidence',
+    qualityLab:'Signal quality', assessTitle:'Pattern assessment (rule-based)', saveBtn:'Save this session', saved:'Saved ✓',
+    riskLow:'Low', riskModerate:'Moderate', riskHigh:'High',
+    qGood:'Good', qFair:'Fair', qPoor:'Poor (few/unstable samples)', qNone:'No data',
+    noData:'No data was received during recording. Check the device connection or sensor and try again.',
+    refTitle:'Reference: tremor characteristics', refType:'Type', refTiming:'Timing', refFreq:'Freq (Hz)', refAmp:'Amplitude',
+    refNote:'Commonly described literature ranges for orientation only — not diagnostic criteria.',
+    histTitle:'Past sessions (stored in this browser)', histClear:'Clear all sessions', histEmpty:'No saved sessions yet.',
+    credit:'This page is an integrated edition.',
+    verifyNote:'Verification: code syntax checked; MQTT device and phone sensor not yet verified on real hardware.',
+    modeRest:'Rest', modeRestD:'Hand fully relaxed and supported, no active gripping.', modeRestT:'Parkinsonian rest tremor typically 3–6 Hz',
+    modeRestI:'Sit comfortably, forearm on your lap or a table, device/phone resting loosely in an open palm. Do not grip tightly — gripping engages forearm muscles and can mask a true resting tremor. Stay relaxed throughout.',
+    modePost:'Postural', modePostD:'Arm held out straight, hand unsupported against gravity.', modePostT:'Essential / physiologic tremor typically 4–12 Hz',
+    modePostI:'Sit or stand upright, arm extended straight ahead parallel to the floor, hand unsupported. Hold the device/phone naturally and keep the arm as steady as possible throughout.',
+    modeAct:'Action', modeActD:'Hand moving toward a target or performing a task.', modeActT:'Intention / cerebellar tremor typically <4 Hz',
+    modeActI:'Hold the device/phone and slowly move your hand toward a fixed target (e.g. touch your nose, then reach back out) in a smooth repeated motion throughout.',
+    assessHigh:'The dominant frequency ({f} Hz) and amplitude ({a} g peak-to-peak) in the {mode} position overlap the range commonly associated with {label}. Follow-up with a neurologist is warranted — this result alone is not sufficient for diagnosis.',
+    assessMod:'The measured tremor ({f} Hz, {a} g peak-to-peak) partially overlaps characteristics of {label}, but the signal is not strongly conclusive. Consider repeating, or trying the other positions.',
+    assessLow:'The measured tremor ({f} Hz, {a} g peak-to-peak) is low-amplitude and within the typical range for this position, consistent with normal physiologic tremor. No significant pathological pattern was detected.',
+    assessLowConf:' Note: confidence is limited ({c}%) — readings were unstable or samples few. Re-test under steadier conditions.',
+    labelRest:'Parkinsonian rest tremor', labelPost:'essential tremor', labelAct:'cerebellar / intention tremor',
+    demoTag:' (demo)'
+  }
+};
+var MODES = {
+  rest:     { band:[3,6],  nameKey:'modeRest', descKey:'modeRestD', tagKey:'modeRestT', instrKey:'modeRestI', labelKey:'labelRest' },
+  postural: { band:[4,12], nameKey:'modePost', descKey:'modePostD', tagKey:'modePostT', instrKey:'modePostI', labelKey:'labelPost' },
+  action:   { band:[0,4],  nameKey:'modeAct',  descKey:'modeActD',  tagKey:'modeActT',  instrKey:'modeActI',  labelKey:'labelAct' }
+};
+var REF_ROWS = {
+  zh:[['生理性','姿勢／動作','8–12','很小'],['原發性震顫','姿勢／動作','4–12','中等'],['巴金森氏','靜止','3–6','中等–大'],['小腦型','意向／動作','<4','大'],['功能性','多變','高度多變','高度多變']],
+  en:[['Physiologic','Postural / Action','8–12','Very small'],['Essential tremor','Postural / Action','4–12','Moderate'],['Parkinsonian','Rest','3–6','Moderate–large'],['Cerebellar','Intention / Action','<4','Large'],['Functional','Variable','Highly variable','Highly variable']]
+};
+
+var lang = 'zh';
+try { lang = localStorage.getItem('tremor-lang') === 'en' ? 'en' : 'zh'; } catch (e) {}
+function t(k, vars) {
+  var s = (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k;
+  if (vars) Object.keys(vars).forEach(function (v) { s = s.split('{' + v + '}').join(vars[v]); });
+  return s;
+}
+function $(id) { return document.getElementById(id); }
+
+var state = {
+  mode: 'rest', source: null, /* 'mqtt' | 'phone' | 'demo' */
+  latest: null, latestAt: 0,
+  mqttClient: null, mqttState: 'idle', /* idle|connecting|waiting|live|err|libfail */
+  phoneOn: false, phoneState: 'idle', /* idle|waiting|live|denied|unsupported */
+  demoOn: false, demoTimer: null,
+  capturing: false, captureSamples: [], captureTimer: null, captureLeft: CAPTURE_S,
+  livePoints: [], lastResult: null, spectrum: null, spectrumAt: 0
+};
+
+/* ---------- 語言 ---------- */
+function applyLang() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant-TW';
+  $('langZh').classList.toggle('on', lang === 'zh');
+  $('langEn').classList.toggle('on', lang === 'en');
+  document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-html]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+  renderModes(); renderRef(); renderHistory(); refreshStatuses(); updateCaptureGate(); drawChart($('liveChart'), state.livePoints); drawSpectrum();
+  if (state.lastResult) renderResult(state.lastResult);
+}
+function setLang(l) {
+  lang = l;
+  try { localStorage.setItem('tremor-lang', l); } catch (e) {}
+  applyLang();
+}
+$('langZh').addEventListener('click', function () { setLang('zh'); });
+$('langEn').addEventListener('click', function () { setLang('en'); });
+
+/* ---------- 姿勢 ---------- */
+function renderModes() {
+  var grid = $('modeGrid'); grid.innerHTML = '';
+  Object.keys(MODES).forEach(function (key) {
+    var m = MODES[key], b = document.createElement('button');
+    b.type = 'button'; b.className = 'mode' + (state.mode === key ? ' sel' : '');
+    b.innerHTML = '<div class="n"></div><div class="d"></div><div class="t"></div>';
+    b.children[0].textContent = t(m.nameKey);
+    b.children[1].textContent = t(m.descKey);
+    b.children[2].textContent = t(m.tagKey);
+    b.addEventListener('click', function () { state.mode = key; renderModes(); });
+    grid.appendChild(b);
+  });
+  $('modeInstr').textContent = t(MODES[state.mode].instrKey);
+  if ($('liveChart')) { drawChart($('liveChart'), state.livePoints); drawSpectrum(); }
+}
+function renderRef() {
+  $('refBody').innerHTML = REF_ROWS[lang].map(function (r) {
+    return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+  }).join('');
+}
+
+/* ---------- 狀態列 ---------- */
+function setDot(id, kind) { $(id).className = 'dot' + (kind ? ' ' + kind : ''); }
+function refreshStatuses() {
+  var ms = { idle:['mqttIdle',''], connecting:['mqttConnecting','wait'], waiting:['mqttWaiting','wait'],
+             live:['mqttLive','ok'], err:['mqttErr','err'], libfail:['mqttLibFail','err'] }[state.mqttState];
+  $('mqttStatus').textContent = t(ms[0]); setDot('mqttDot', ms[1]);
+  $('btnMqtt').textContent = state.mqttClient ? t('mqttDisconnect') : t('mqttConnect');
+  var ps = { idle:['phoneIdle',''], waiting:['phoneWaiting','wait'], live:['phoneLive','ok'],
+             denied:['phoneDenied','err'], unsupported:['phoneUnsupported','err'] }[state.phoneState];
+  $('phoneStatus').textContent = t(ps[0]); setDot('phoneDot', ps[1]);
+  $('btnPhone').textContent = state.phoneOn ? t('phoneStop') : t('phoneStart');
+  $('btnDemo').textContent = state.demoOn ? t('demoBtnOn') : t('demoBtn');
+  $('btnDemo').classList.toggle('on', state.demoOn);
+  $('demoBanner').classList.toggle('show', state.demoOn);
+  var fresh = state.latest && (Date.now() - state.latestAt < 6000);
+  if (fresh) {
+    $('liveFreq').textContent = state.latest.freq.toFixed(2);
+    $('liveAmp').textContent = state.latest.amp.toFixed(3);
+    $('liveSrc').textContent = t(state.source === 'mqtt' ? 'srcMqtt' : state.source === 'phone' ? 'srcPhone' : 'srcDemo');
+    $('liveStatus').textContent = state.source === 'demo' ? t('demoBanner') : t('captureReady');
+    setDot('liveDot', state.source === 'demo' ? 'demo' : 'ok');
+  } else {
+    $('liveFreq').textContent = '—'; $('liveAmp').textContent = '—'; $('liveSrc').textContent = t('srcNone');
+    $('liveStatus').textContent = t('waiting'); setDot('liveDot', 'wait');
+  }
+}
+setInterval(function () { refreshStatuses(); drawSpectrum(); }, 2000); /* 數據逾時自動回到等待狀態，不留舊假象 */
+
+/* ---------- 統一數據入口 ---------- */
+function ingest(freq, amp, source) {
+  if (!isFinite(freq) || !isFinite(amp) || freq < 0 || amp < 0) return;
+  state.latest = { freq: freq, amp: amp }; state.latestAt = Date.now(); state.source = source;
+  state.livePoints.push({ freq: freq, amp: amp });
+  if (state.livePoints.length > 90) state.livePoints.shift();
+  if (source === 'demo') {
+    /* 示範模式：依模擬主頻產生示範頻譜（畫面全程標示模擬） */
+    state.spectrum = [];
+    for (var sf = 0.5; sf <= 15.001; sf += 0.25) {
+      var d1 = (sf - freq) / 0.7, d2 = (sf - freq * 2) / 0.9;
+      state.spectrum.push({ f: sf, p: Math.exp(-d1 * d1) + 0.25 * Math.exp(-d2 * d2) + Math.random() * 0.03 });
+    }
+    state.spectrumAt = Date.now();
+  } else if (source === 'mqtt' && !(state.spectrum && Date.now() - state.spectrumAt < 1500)) {
+    state.spectrum = null; /* 僅回報頻率/振幅的裝置沒有頻譜，不捏造曲線 */
+  }
+  drawChart($('liveChart'), state.livePoints);
+  drawSpectrum();
+  if (state.capturing) state.captureSamples.push({ t: Date.now(), freq: freq, amp: amp, source: source });
+  refreshStatuses(); updateCaptureGate();
+}
+
+/* ---------- MQTT（配對碼 topic） ---------- */
+function pairCode() { return $('pairCode').value.trim().toUpperCase(); }
+function validPair(c) { return /^[A-Z0-9_-]{4,32}$/.test(c); }
+$('pairCode').addEventListener('input', function () {
+  var c = pairCode();
+  $('topicPreview').textContent = 'tremor/' + (c || '—');
+});
+try {
+  var savedCode = localStorage.getItem('tremor-pair-code');
+  if (savedCode) { $('pairCode').value = savedCode; $('topicPreview').textContent = 'tremor/' + savedCode; }
+} catch (e) {}
+
+$('btnMqtt').addEventListener('click', function () {
+  if (state.mqttClient) { disconnectMqtt(); return; }
+  var code = pairCode();
+  if (!validPair(code)) { $('mqttStatus').textContent = t('pairBad'); setDot('mqttDot', 'err'); return; }
+  if (typeof mqtt === 'undefined') { state.mqttState = 'libfail'; refreshStatuses(); return; }
+  try { localStorage.setItem('tremor-pair-code', code); } catch (e) {}
+  stopDemo();
+  var topic = 'tremor/' + code;
+  state.mqttState = 'connecting'; refreshStatuses();
+  var client;
+  try {
+    client = mqtt.connect(BROKER, {
+      clientId: 'tremor_web_' + Math.random().toString(16).slice(2),
+      clean: true, connectTimeout: 8000, reconnectPeriod: 4000
+    });
+  } catch (err) { state.mqttState = 'err'; refreshStatuses(); return; }
+  state.mqttClient = client;
+  client.on('connect', function () {
+    client.subscribe(topic, function (err) {
+      state.mqttState = err ? 'err' : 'waiting'; refreshStatuses();
+    });
+  });
+  client.on('reconnect', function () { state.mqttState = 'connecting'; refreshStatuses(); });
+  client.on('close', function () { if (state.mqttClient) { state.mqttState = 'err'; refreshStatuses(); } });
+  client.on('error', function () { state.mqttState = 'err'; refreshStatuses(); });
+  client.on('message', function (tp, payload) {
+    if (tp !== topic || state.demoOn) return;
+    var d; try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+    /* 容忍三種韌體格式：{tremor:{freq_hz,amp_g}} / {freq_hz,amp_g} / {freq,amp}；
+       原始三軸 {ax,ay,az}（單位 g 或 m/s² 皆可，由量級判斷）則走本機頻譜分析。 */
+    var tr = d.tremor || d;
+    var f = (tr.freq_hz != null ? tr.freq_hz : tr.freq);
+    var a = (tr.amp_g != null ? tr.amp_g : tr.amp);
+    if (f != null && a != null) {
+      state.mqttState = 'live';
+      ingest(Number(f), Number(a), 'mqtt');
+    } else if (d.ax != null && d.ay != null && d.az != null) {
+      var scale = Math.max(Math.abs(d.ax), Math.abs(d.ay), Math.abs(d.az)) > 3 ? 1 : G;
+      pushAccelSample(Date.now(), d.ax * scale, d.ay * scale, d.az * scale, 'mqtt');
+      state.mqttState = 'live';
+    }
+  });
+  refreshStatuses();
+});
+function disconnectMqtt() {
+  if (state.mqttClient) { try { state.mqttClient.end(true); } catch (e) {} state.mqttClient = null; }
+  state.mqttState = 'idle'; refreshStatuses(); updateCaptureGate();
+}
+
+/* ---------- 手機 DeviceMotion + 本機頻譜分析 ----------
+   原理：三軸加速度先以低通估計重力並扣除，取變異最大的軸（有號訊號，
+   避免取絕對值把頻率倍增），重採樣到 100 Hz、去趨勢、Hann 窗，
+   以 Goertzel 掃描 0.5–15 Hz 找主頻；振幅＝該軸訊號 5–95 百分位峰對峰（g）。 */
+var accelBuf = []; /* {t,x,y,z} 動態加速度 m/s² */
+var gravity = null, lastAnalysisAt = 0, phoneRate = 0, lastMotionAt = 0;
+
+function pushAccelSample(now, x, y, z, source) {
+  if (!gravity) gravity = { x: x, y: y, z: z };
+  var alpha = 0.92; /* 重力低通：姿勢緩慢變化跟得上，震顫頻段留下來 */
+  gravity.x = alpha * gravity.x + (1 - alpha) * x;
+  gravity.y = alpha * gravity.y + (1 - alpha) * y;
+  gravity.z = alpha * gravity.z + (1 - alpha) * z;
+  accelBuf.push({ t: now, x: x - gravity.x, y: y - gravity.y, z: z - gravity.z });
+  while (accelBuf.length && now - accelBuf[0].t > 7000) accelBuf.shift();
+  if (now - lastAnalysisAt >= 500) { lastAnalysisAt = now; analyzeAccel(source); }
+}
+function analyzeAccel(source) {
+  var now = Date.now(), winMs = 5120, fs = 100, N = 512;
+  var win = accelBuf.filter(function (s) { return now - s.t <= winMs; });
+  if (win.length < 80 || win[win.length - 1].t - win[0].t < 2500) return;
+  /* 選變異最大的軸 */
+  var axes = ['x', 'y', 'z'], best = 'x', bestVar = -1;
+  axes.forEach(function (ax) {
+    var m = 0; win.forEach(function (s) { m += s[ax]; }); m /= win.length;
+    var v = 0; win.forEach(function (s) { v += (s[ax] - m) * (s[ax] - m); });
+    if (v > bestVar) { bestVar = v; best = ax; }
+  });
+  /* 線性內插重採樣到均勻 100 Hz */
+  var sig = new Array(N), t0 = win[win.length - 1].t - (N - 1) * (1000 / fs), j = 0;
+  for (var i = 0; i < N; i++) {
+    var tt = t0 + i * (1000 / fs);
+    while (j < win.length - 2 && win[j + 1].t < tt) j++;
+    var a = win[j], b = win[j + 1] || a, span = Math.max(1, b.t - a.t);
+    var r = Math.min(1, Math.max(0, (tt - a.t) / span));
+    sig[i] = a[best] + (b[best] - a[best]) * r;
+  }
+  /* 去平均 + Hann 窗；振幅用未加窗訊號的百分位峰對峰 */
+  var mean = 0; sig.forEach(function (v) { mean += v; }); mean /= N;
+  var sorted = sig.slice().sort(function (p, q) { return p - q; });
+  var ampG = (sorted[Math.floor(N * 0.95)] - sorted[Math.floor(N * 0.05)]) / G;
+  var winSig = sig.map(function (v, i) {
+    return (v - mean) * 0.5 * (1 - Math.cos(2 * Math.PI * i / (N - 1)));
+  });
+  /* Goertzel 掃描 0.5–15 Hz */
+  var bestF = 0, bestP = -1, spec = [];
+  for (var f = 0.5; f <= 15.001; f += fs / N) {
+    var w = 2 * Math.PI * f / fs, cw = Math.cos(w), coeff = 2 * cw;
+    var s1 = 0, s2 = 0;
+    for (var n = 0; n < N; n++) { var s0 = winSig[n] + coeff * s1 - s2; s2 = s1; s1 = s0; }
+    var power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
+    spec.push({ f: f, p: power });
+    if (power > bestP) { bestP = power; bestF = f; }
+  }
+  if (source === 'phone') {
+    state.phoneState = 'live';
+    $('phoneMeta').textContent = 'axis=' + best.toUpperCase() + ' · ~' + Math.round(phoneRate) + ' Hz sampling · FFT(Goertzel) 0.5–15 Hz';
+  }
+  state.spectrum = spec; state.spectrumAt = Date.now();
+  ingest(bestF, ampG, source);
+}
+function onMotion(e) {
+  var acc = e.acceleration, now = Date.now();
+  if (lastMotionAt) phoneRate = phoneRate * 0.9 + (1000 / Math.max(1, now - lastMotionAt)) * 0.1;
+  lastMotionAt = now;
+  if (acc && acc.x != null && (acc.x || acc.y || acc.z)) {
+    pushAccelSample(now, acc.x, acc.y, acc.z, 'phone'); /* 已扣除重力的線性加速度 */
+  } else if (e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null) {
+    var g = e.accelerationIncludingGravity;
+    pushAccelSample(now, g.x, g.y, g.z, 'phone');
+  }
+}
+$('btnPhone').addEventListener('click', function () {
+  if (state.phoneOn) { stopPhone(); return; }
+  if (typeof DeviceMotionEvent === 'undefined') { state.phoneState = 'unsupported'; refreshStatuses(); return; }
+  function start() {
+    stopDemo(); accelBuf = []; gravity = null;
+    window.addEventListener('devicemotion', onMotion);
+    state.phoneOn = true; state.phoneState = 'waiting'; refreshStatuses();
+  }
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    DeviceMotionEvent.requestPermission().then(function (r) {
+      if (r === 'granted') start();
+      else { state.phoneState = 'denied'; refreshStatuses(); }
+    }).catch(function () { state.phoneState = 'denied'; refreshStatuses(); });
+  } else start();
+});
+function stopPhone() {
+  window.removeEventListener('devicemotion', onMotion);
+  state.phoneOn = false; state.phoneState = 'idle'; $('phoneMeta').textContent = '';
+  refreshStatuses(); updateCaptureGate();
+}
+
+/* ---------- 示範數據（明確標示） ---------- */
+$('btnDemo').addEventListener('click', function () {
+  if (state.demoOn) { stopDemo(); refreshStatuses(); updateCaptureGate(); return; }
+  disconnectMqtt(); if (state.phoneOn) stopPhone();
+  state.demoOn = true;
+  var tick = 0;
+  state.demoTimer = setInterval(function () {
+    tick++;
+    var f = 6 + 2.5 * Math.sin(tick / 6) + (Math.random() - 0.5);
+    var a = AMP_QUIET_G + 0.10 * Math.max(0, Math.sin(tick / 8)) + Math.random() * 0.015;
+    ingest(Math.max(0.5, f), a, 'demo');
+  }, 1000);
+  refreshStatuses();
+});
+function stopDemo() {
+  state.demoOn = false;
+  if (state.source === 'demo') { state.spectrum = null; if ($('specChart')) drawSpectrum(); }
+  if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
+}
+
+/* ---------- 圖表（自繪 canvas，無外部圖表庫） ----------
+   即時圖：平滑曲線（Catmull-Rom→貝茲）+ 漸層填充 + 峰值標記 + 姿勢頻段色帶。
+   頻譜圖：Goertzel 真實頻譜（手機/原始三軸）或示範頻譜，平滑曲線+峰值+頻段色帶；
+   僅回報頻率的 MQTT 裝置只畫峰值標記線，不捏造頻譜曲線。 */
+function fitCanvas(canvas) {
+  var r = canvas.getBoundingClientRect();
+  var w = Math.max(280, Math.round(r.width) || 920), h = Math.max(120, Math.round(r.height) || 190);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx: ctx, W: w, H: h };
+}
+function smoothPath(ctx, pts) {
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (var i = 0; i < pts.length - 1; i++) {
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    ctx.bezierCurveTo(
+      p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6,
+      p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6,
+      p2.x, p2.y);
+  }
+}
+function bandLabel(mode) {
+  var b = MODES[mode].band;
+  return t(MODES[mode].nameKey) + ' ' + (mode === 'action' ? '<' + b[1] : b[0] + '–' + b[1]) + ' Hz';
+}
+function drawChart(canvas, points, modeKey) {
+  if (!canvas) return;
+  var mode = modeKey || state.mode, band = MODES[mode].band;
+  var c = fitCanvas(canvas), ctx = c.ctx, W = c.W, H = c.H;
+  var padL = 34, padR = 12, padT = 16, padB = 10, iw = W - padL - padR, ih = H - padT - padB;
+  ctx.clearRect(0, 0, W, H);
+  function yOf(v, max) { return padT + ih - Math.min(1, Math.max(0, v / max)) * ih; }
+  /* 姿勢頻段色帶（頻率軸 0–15 Hz） */
+  var yTop = yOf(band[1], 15), yBot = yOf(band[0], 15);
+  var bg = ctx.createLinearGradient(0, yTop, 0, yBot);
+  bg.addColorStop(0, 'rgba(45,212,191,.20)'); bg.addColorStop(1, 'rgba(34,211,238,.07)');
+  ctx.fillStyle = bg; ctx.fillRect(padL, yTop, iw, yBot - yTop);
+  ctx.strokeStyle = 'rgba(45,212,191,.45)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1;
+  [yTop, yBot].forEach(function (y) { ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); });
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(94,234,212,.9)'; ctx.font = '11px system-ui,sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText(bandLabel(mode), padL + iw - 4, Math.max(padT + 4, yTop - 4));
+  /* 格線 + 頻率刻度 */
+  ctx.textAlign = 'right';
+  [0, 5, 10, 15].forEach(function (v) {
+    var y = yOf(v, 15);
+    ctx.strokeStyle = 'rgba(94,180,255,.13)'; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(147,169,196,.95)'; ctx.fillText(String(v), padL - 6, y + 4);
+  });
+  if (!points || points.length < 2) return;
+  function ptsOf(key, max) {
+    return points.map(function (p, i) {
+      return { x: padL + i / (points.length - 1) * iw, y: yOf(p[key], max), v: p[key] };
+    });
+  }
+  /* 頻率：漸層填充 + 平滑曲線 + 光暈 */
+  var fp = ptsOf('freq', 15);
+  var fill = ctx.createLinearGradient(0, padT, 0, padT + ih);
+  fill.addColorStop(0, 'rgba(47,155,255,.38)'); fill.addColorStop(1, 'rgba(47,155,255,.02)');
+  ctx.beginPath(); smoothPath(ctx, fp);
+  ctx.lineTo(fp[fp.length - 1].x, padT + ih); ctx.lineTo(fp[0].x, padT + ih); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.beginPath(); smoothPath(ctx, fp);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(56,189,248,.85)'; ctx.shadowBlur = 9; ctx.stroke(); ctx.shadowBlur = 0;
+  /* 振幅線 */
+  var ap = ptsOf('amp', 0.5);
+  ctx.beginPath(); smoothPath(ctx, ap);
+  ctx.strokeStyle = 'rgba(45,212,191,.95)'; ctx.lineWidth = 2; ctx.stroke();
+  /* 峰值標記（頻率最大值） */
+  var pk = fp[0]; fp.forEach(function (q) { if (q.v > pk.v) pk = q; });
+  ctx.beginPath(); ctx.arc(pk.x, pk.y, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#e0f2fe'; ctx.shadowColor = 'rgba(56,189,248,1)'; ctx.shadowBlur = 13; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.lineWidth = 2; ctx.strokeStyle = '#0284c7'; ctx.stroke();
+  ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 12px system-ui,sans-serif';
+  ctx.textAlign = pk.x > padL + iw - 70 ? 'right' : 'left';
+  ctx.fillText(pk.v.toFixed(1) + ' Hz', pk.x + (ctx.textAlign === 'right' ? -10 : 10), Math.max(padT + 6, pk.y - 9));
+}
+function drawSpectrum() {
+  var canvas = $('specChart'); if (!canvas) return;
+  var band = MODES[state.mode].band;
+  var c = fitCanvas(canvas), ctx = c.ctx, W = c.W, H = c.H;
+  var padL = 14, padR = 14, padT = 20, padB = 24, iw = W - padL - padR, ih = H - padT - padB;
+  ctx.clearRect(0, 0, W, H);
+  function xOf(f) { return padL + (Math.min(15, Math.max(0, f)) / 15) * iw; }
+  /* 姿勢頻段色帶（垂直） */
+  var bx1 = xOf(band[0]), bx2 = xOf(band[1]);
+  var bg = ctx.createLinearGradient(bx1, 0, bx2, 0);
+  bg.addColorStop(0, 'rgba(45,212,191,.06)'); bg.addColorStop(.5, 'rgba(45,212,191,.20)'); bg.addColorStop(1, 'rgba(45,212,191,.06)');
+  ctx.fillStyle = bg; ctx.fillRect(bx1, padT, bx2 - bx1, ih);
+  ctx.fillStyle = 'rgba(94,234,212,.95)'; ctx.font = '11px system-ui,sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(bandLabel(state.mode), Math.min(padL + iw - 44, Math.max(padL + 44, (bx1 + bx2) / 2)), padT - 7);
+  /* 格線 + Hz 刻度 */
+  [0, 3, 6, 9, 12, 15].forEach(function (v) {
+    var x = xOf(v);
+    ctx.strokeStyle = 'rgba(94,180,255,.13)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ih); ctx.stroke();
+    ctx.fillStyle = 'rgba(147,169,196,.95)'; ctx.fillText(v + '', x, padT + ih + 16);
+  });
+  ctx.textAlign = 'right'; ctx.fillText('Hz', padL + iw, padT + ih + 16);
+  var fresh = state.latest && (Date.now() - state.latestAt < 8000);
+  var spec = (state.spectrum && Date.now() - state.spectrumAt < 8000) ? state.spectrum : null;
+  if (!spec || spec.length < 3) {
+    if (fresh && state.latest.freq > 0) {
+      /* 無頻譜來源：只標峰值位置，不畫捏造曲線 */
+      var mx = xOf(state.latest.freq);
+      ctx.strokeStyle = 'rgba(56,189,248,.9)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(mx, padT + 8); ctx.lineTo(mx, padT + ih); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(mx, padT + 12, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#e0f2fe'; ctx.shadowColor = 'rgba(56,189,248,1)'; ctx.shadowBlur = 13; ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(state.latest.freq.toFixed(1) + ' Hz', Math.min(padL + iw - 30, Math.max(padL + 30, mx)), padT + 34);
+    } else {
+      ctx.fillStyle = 'rgba(147,169,196,.9)'; ctx.font = '13px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(t('specWaiting'), padL + iw / 2, padT + ih / 2);
+    }
+    return;
+  }
+  var maxP = 0, pk = spec[0];
+  spec.forEach(function (q) { if (q.p > maxP) { maxP = q.p; pk = q; } });
+  if (maxP <= 0) return;
+  var pts = spec.map(function (q) {
+    return { x: xOf(q.f), y: padT + ih - Math.sqrt(q.p / maxP) * (ih - 14) };
+  });
+  var fill = ctx.createLinearGradient(0, padT, 0, padT + ih);
+  fill.addColorStop(0, 'rgba(34,211,238,.42)'); fill.addColorStop(1, 'rgba(34,211,238,.02)');
+  ctx.beginPath(); smoothPath(ctx, pts);
+  ctx.lineTo(pts[pts.length - 1].x, padT + ih); ctx.lineTo(pts[0].x, padT + ih); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.beginPath(); smoothPath(ctx, pts);
+  ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(34,211,238,.9)'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+  /* 峰值標記 */
+  var px = xOf(pk.f), py = padT + 14;
+  ctx.strokeStyle = 'rgba(224,242,254,.55)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, padT + ih); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#ecfeff'; ctx.shadowColor = 'rgba(34,211,238,1)'; ctx.shadowBlur = 15; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.lineWidth = 2; ctx.strokeStyle = '#0891b2'; ctx.stroke();
+  ctx.fillStyle = '#a5f3fc'; ctx.font = 'bold 13px system-ui,sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(pk.f.toFixed(1) + ' Hz', Math.min(padL + iw - 32, Math.max(padL + 32, px)), py + 24);
+}
+window.addEventListener('resize', function () {
+  drawChart($('liveChart'), state.livePoints); drawSpectrum();
+  if (state.lastResult && !$('resultCard').hidden) drawChart($('resultChart'), state.lastResult.samples, state.lastResult.mode);
+});
+
+/* ---------- 擷取與評估 ---------- */
+function sourceFresh() { return state.latest && (Date.now() - state.latestAt < 6000); }
+function updateCaptureGate() {
+  if (state.capturing) return;
+  var ok = sourceFresh();
+  $('btnCapture').disabled = !ok;
+  $('btnCapture').textContent = t('captureBtn');
+  $('captureHint').textContent = ok ? t('captureReady') : t('captureNeed');
+}
+$('btnCapture').addEventListener('click', function () {
+  if (state.capturing || !sourceFresh()) return;
+  state.capturing = true; state.captureSamples = []; state.captureLeft = CAPTURE_S;
+  $('btnCapture').disabled = true; $('btnCapture').textContent = t('capturing');
+  $('captureCard').classList.add('capturing');
+  $('countdown').textContent = CAPTURE_S; $('capProg').value = 0;
+  var ringC = 263.9, startAt = Date.now();
+  $('ringFg').style.strokeDashoffset = '0';
+  state.captureTimer = setInterval(function () {
+    var elapsed = (Date.now() - startAt) / 1000;
+    var left = Math.max(0, CAPTURE_S - elapsed);
+    state.captureLeft = Math.ceil(left);
+    $('countdown').textContent = state.captureLeft;
+    $('capProg').value = Math.min(CAPTURE_S, elapsed);
+    $('ringFg').style.strokeDashoffset = String(ringC * Math.min(1, elapsed / CAPTURE_S));
+    if (left <= 0) {
+      clearInterval(state.captureTimer); state.capturing = false;
+      $('captureCard').classList.remove('capturing');
+      $('captureHint').textContent = t('analyzing');
+      state.lastResult = assess(state.captureSamples, state.mode, state.demoOn);
+      $('resultCard').hidden = false;
+      renderResult(state.lastResult);
+      $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      updateCaptureGate();
+    }
+  }, 100);
+});
+
+function median(a) {
+  if (!a.length) return 0;
+  var s = a.slice().sort(function (x, y) { return x - y; }), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
+function stdev(a) {
+  if (a.length < 2) return 0;
+  var m = mean(a);
+  return Math.sqrt(mean(a.map(function (v) { return (v - m) * (v - m); })));
+}
+/* 規則式評估：沿用既有版本振幅分段（0.03g 安靜 / 0.10g 警戒）與穩定度信心度概念，
+   樣本數評分改為與來源無關（手機約 2 筆/秒、MQTT 約 1 筆/2 秒，8 筆即滿分）。 */
+function assess(samples, mode, isDemo) {
+  var info = MODES[mode];
+  if (!samples.length) {
+    return { mode: mode, isDemo: isDemo, freq: 0, amp: 0, severity: 0, confidence: 0,
+             risk: 'low', quality: 'none', samples: samples, n: 0 };
+  }
+  var freqs = samples.map(function (s) { return s.freq; }).filter(function (f) { return f > 0; });
+  var amps = samples.map(function (s) { return s.amp; });
+  var fMed = median(freqs), aMean = mean(amps), fStd = stdev(freqs), aStd = stdev(amps);
+  var severity;
+  if (aMean <= AMP_QUIET_G) severity = aMean / AMP_QUIET_G * 10;
+  else if (aMean <= AMP_ALERT_G) severity = 10 + (aMean - AMP_QUIET_G) / (AMP_ALERT_G - AMP_QUIET_G) * 30;
+  else if (aMean <= 0.5) severity = 40 + (aMean - AMP_ALERT_G) / 0.4 * 35;
+  else severity = 75 + Math.min(25, (aMean - 0.5) / 4.5 * 25);
+  severity = Math.round(Math.min(100, Math.max(0, severity)));
+  var fScore = Math.max(0, 1 - fStd / 4) * 100;
+  var aScore = Math.max(0, 1 - (aMean > 0 ? aStd / aMean : 1)) * 100;
+  var nScore = Math.min(100, samples.length / 8 * 100);
+  var confidence = Math.round(Math.min(100, Math.max(0, fScore * 0.4 + aScore * 0.35 + nScore * 0.25)));
+  var inBand = mode === 'action' ? fMed < 4 : (fMed >= info.band[0] && fMed <= info.band[1]);
+  var risk = (severity >= 65 && inBand) ? 'high'
+           : (severity >= 35 || (inBand && severity >= 20)) ? 'moderate' : 'low';
+  var quality = (samples.length < 4 || fStd > 3) ? 'poor' : (samples.length < 6 || fStd > 1.5) ? 'fair' : 'good';
+  return { mode: mode, isDemo: isDemo, freq: fMed, amp: aMean, severity: severity,
+           confidence: confidence, risk: risk, quality: quality, samples: samples, n: samples.length };
+}
+function renderResult(r) {
+  var info = MODES[r.mode];
+  $('resRisk').textContent = t(r.risk === 'high' ? 'riskHigh' : r.risk === 'moderate' ? 'riskModerate' : 'riskLow')
+    + (r.isDemo ? t('demoTag') : '');
+  $('resRisk').className = 'risk risk-' + r.risk;
+  $('resSeverity').textContent = r.severity + ' / 100';
+  $('resConfidence').textContent = r.confidence + '%';
+  $('resFreq').textContent = r.freq ? r.freq.toFixed(2) : '—';
+  $('resAmp').textContent = r.freq ? r.amp.toFixed(3) : '—';
+  $('resQuality').textContent = t({ good: 'qGood', fair: 'qFair', poor: 'qPoor', none: 'qNone' }[r.quality]);
+  var txt;
+  if (!r.n) txt = t('noData');
+  else {
+    var vars = { mode: t(info.nameKey), label: t(info.labelKey),
+                 f: r.freq.toFixed(1), a: r.amp.toFixed(3), c: r.confidence };
+    txt = t(r.risk === 'high' ? 'assessHigh' : r.risk === 'moderate' ? 'assessMod' : 'assessLow', vars);
+    if (r.confidence < 50) txt += t('assessLowConf', vars);
+  }
+  $('assessText').textContent = txt;
+  drawChart($('resultChart'), r.samples, r.mode);
+}
+
+/* ---------- 歷史（localStorage） ---------- */
+function loadHist() {
+  try { return JSON.parse(localStorage.getItem('tremor-history') || '[]'); } catch (e) { return []; }
+}
+function renderHistory() {
+  var list = loadHist(), box = $('histList');
+  if (!list.length) { box.innerHTML = '<p class="mut"></p>'; box.firstChild.textContent = t('histEmpty'); return; }
+  box.innerHTML = '';
+  list.forEach(function (it) {
+    var row = document.createElement('div'); row.className = 'hist';
+    var left = document.createElement('div');
+    left.textContent = (MODES[it.mode] ? t(MODES[it.mode].nameKey) : it.mode)
+      + (it.isDemo ? t('demoTag') : '') + ' · ' + new Date(it.ts).toLocaleString()
+      + ' · ' + it.freq.toFixed(1) + ' Hz · ' + it.amp.toFixed(3) + ' g';
+    var right = document.createElement('div');
+    right.className = 'risk risk-' + it.risk; right.style.fontSize = '1rem';
+    right.textContent = t(it.risk === 'high' ? 'riskHigh' : it.risk === 'moderate' ? 'riskModerate' : 'riskLow');
+    row.appendChild(left); row.appendChild(right); box.appendChild(row);
+  });
+}
+$('btnSave').addEventListener('click', function () {
+  var r = state.lastResult; if (!r || !r.n) return;
+  var list = loadHist();
+  list.unshift({ ts: Date.now(), mode: r.mode, isDemo: r.isDemo, freq: r.freq, amp: r.amp,
+                 risk: r.risk, severity: r.severity, confidence: r.confidence });
+  try { localStorage.setItem('tremor-history', JSON.stringify(list.slice(0, 50))); } catch (e) {}
+  $('saveHint').textContent = t('saved'); renderHistory();
+});
+$('btnClearHist').addEventListener('click', function () {
+  try { localStorage.removeItem('tremor-history'); } catch (e) {}
+  renderHistory();
+});
+
+/* ---------- 初始化：真實模式、等待數據，不預填任何數字 ---------- */
+applyLang();
+drawChart($('liveChart'), []);
+drawSpectrum();
+</script>
+</body>
+</html>
