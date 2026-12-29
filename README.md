@@ -52,10 +52,9 @@ DeviceMotion 加速度計在本機即時分析。三種測試姿勢（靜止／�
 
 ## 誠實驗證狀態
 
-- ✅ 已驗證：原 repo 全部文字檔案（`index.html`、`js/app.js`、
-  `css/style.css`、`manifest.json`、`service-worker.js`）已透過 GitHub
-  connector 讀取理解後改寫；整合版 inline JS 已抽出以 `node --check`
-  通過語法檢查。
+- ✅ 已驗證：整合版 inline JS 已抽出以 `node --check` 通過語法檢查
+  （2026-12-28）；2026-12-29 稽核確認單檔 CSS/JS 內嵌、唯一外部相依
+  MQTT.js CDN 且有載入失敗保護、真實模式預設不顯示假數據、響應式版面。
 - ❌ **未實機驗證**：MQTT 裝置連線（配對碼 topic、EMQX broker、韌體訊息
   格式）與手機 DeviceMotion 感測器（授權流程、取樣率、頻譜分析準確度）
   都尚未在真實裝置上測試；振幅／頻率數值與臨床量測的對照亦未驗證。
